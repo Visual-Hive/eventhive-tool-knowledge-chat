@@ -1,0 +1,67 @@
+{
+    "slug": "knowledge-chat",
+    "name": "Knowledge Chat",
+    "description": "An AI-powered chat widget that answers questions using your uploaded documents. Upload PDFs, Word docs, spreadsheets and JSON files — the widget finds relevant information and responds in plain language.",
+    "version": "1.0.0",
+    "category": "ai",
+    "tags": [
+        "ai",
+        "chat",
+        "knowledge-base",
+        "rag",
+        "documents"
+    ],
+    "icon": "🧠",
+    "requires_backend": true,
+    "config_schema": {
+        "name": {
+            "type": "string",
+            "label": "Knowledge Base Name",
+            "placeholder": "e.g. Festival FAQ, Supplier Handbook",
+            "required": true,
+            "maxLength": 80
+        },
+        "assistantIcon": {
+            "type": "string",
+            "label": "Assistant Icon / Logo",
+            "placeholder": "Emoji or uploaded logo data URL",
+            "required": false,
+            "maxLength": 200000
+        },
+        "welcomeMessage": {
+            "type": "string",
+            "label": "Welcome Message",
+            "placeholder": "e.g. Hi! Ask me anything about our event.",
+            "required": false,
+            "maxLength": 200
+        },
+        "persona": {
+            "type": "textarea",
+            "label": "AI Persona / Instructions",
+            "placeholder": "e.g. You are a friendly event assistant. Keep answers concise and practical. Always refer to the documents.",
+            "required": false,
+            "maxLength": 800
+        },
+        "primaryColor": {
+            "type": "color",
+            "label": "Primary Colour",
+            "default": "#6366f1"
+        },
+        "poweredByLabel": {
+            "type": "string",
+            "label": "Powered-by label (leave blank to hide)",
+            "placeholder": "e.g. Powered by EventHive",
+            "required": false,
+            "maxLength": 60
+        }
+    },
+    "default_config": {
+        "name": "Knowledge Chat",
+        "assistantIcon": "💬",
+        "welcomeMessage": "Hi there! Ask me anything about our documents.",
+        "persona": "You are a helpful assistant. Answer questions clearly and concisely based on the provided knowledge base documents.",
+        "primaryColor": "#6366f1",
+        "poweredByLabel": "Powered by EventHive"
+    },
+    "source_repo": "https://github.com/Visual-Hive/eventhive-tool-knowledge-chat"
+}

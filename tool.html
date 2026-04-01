@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>{{config.name}}</title>
+<style>
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --primary:{{config.primaryColor}};
+    --primary-light:color-mix(in srgb,var(--primary) 15%,white);
+    --primary-dark:color-mix(in srgb,var(--primary) 80%,black);
+    --bg:#f8fafc;
+    --surface:#ffffff;
+    --border:#e2e8f0;
+    --text:#1e293b;
+    --text-muted:#64748b;
+    --user-bg:var(--primary);
+    --user-text:#fff;
+    --radius:1rem;
+    --font:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  }
+  html,body{height:100%;overflow:hidden}
+  body{
+    font-family:var(--font);
+    background:var(--bg);
+    color:var(--text);
+    display:flex;
+    flex-direction:column;
+    height:100vh;       /* fallback for older browsers */
+    height:100dvh;      /* dynamic viewport — adjusts for mobile browser chrome + keyboard */
+  }
+
+  /* Header */
+  .header{
+    background:var(--primary);
+    color:#fff;
+    padding:.875rem 1rem;
+    display:flex;
+    align-items:center;
+    gap:.625rem;
+    flex-shrink:0;
+    box-shadow:0 1px 3px rgba(0,0,0,.15);
+  }
+  .header-icon{font-size:1.25rem;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+  .header-icon img{width:1.75rem;height:1.75rem;object-fit:cover;border-radius:.375rem;display:block}
+  .header-title{font-size:1rem;font-weight:600;line-height:1.2}
+  .header-subtitle{font-size:.7rem;opacity:.8;margin-top:.1rem}
+
+  /* Chat body wrapper — holds messages + wizard overlay */
+  .chat-body{
+    flex:1;
+    overflow:hidden;
+    position:relative;
+  }
+
+  /* Messages */
+  .messages{
+    height:100%;
+    overflow-y:auto;
+    padding:1rem;
+    display:flex;
+    flex-direction:column;
+    gap:.875rem;
+    scroll-behavior:smooth;
+  }
+  .messages::-webkit-scrollbar{width:4px}
+  .messages::-webkit-scrollbar-track{background:transparent}
+  .messages::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+
+  /* Message bubbles */
+  .msg{display:flex;flex-direction:column;max-width:82%}
+  .msg.user{align-self:flex-end;align-items:flex-end}
+  .msg.assistant{align-self:flex-start;align-items:flex-start}
+
+  .bubble{
+    padding:.625rem .875rem;
+    border-radius:var(--radius);
+    font-size:.875rem;
+    line-height:1.55;
+    word-break:break-word;
+  }
+  .msg.user .bubble{
+    background:var(--primary);
+    color:var(--user-text);
+    border-bottom-right-radius:.25rem;
+  }
+  .msg.assistant .bubble{
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-bottom-left-radius:.25rem;
+    white-space:pre-wrap;
+  }
+
+  /* Sources */
+  .sources{
+    margin-top:.375rem;
+    font-size:.7rem;
+    color:var(--text-muted);
+  }
+  .sources summary{
+    cursor:pointer;
+    user-select:none;
+    color:var(--primary);
+    font-weight:500;
+  }
+  .sources summary:hover{text-decoration:underline}
+  .source-item{
+    margin-top:.375rem;
+    padding:.375rem .5rem;
+    background:var(--bg);
+    border:1px solid var(--border);
+    border-radius:.5rem;
+    font-size:.68rem;
+  }
+  .source-header{display:flex;align-items:center;gap:.375rem;flex-wrap:wrap}
+  .source-filename{font-weight:600;color:var(--text)}
+  .source-score{font-size:.65rem;color:var(--text-muted);white-space:nowrap}
+  .source-location{
+    font-size:.65rem;
+    color:var(--primary);
+    font-weight:500;
+    margin-top:.15rem;
+  }
+  .source-snippet{
+    color:var(--text-muted);
+    margin-top:.25rem;
+    font-size:.68rem;
+    line-height:1.5;
+    word-break:break-word;
+    white-space:pre-wrap;
+  }
+  .source-expand-btn{
+    display:block;
+    background:none;border:none;
+    font-family:var(--font);font-size:.65rem;
+    color:var(--primary);cursor:pointer;
+    padding:0;margin-top:.2rem;
+    text-decoration:underline;
+    text-align:left;
+  }
+  .source-expand-btn:hover{opacity:.7}
+  .source-download{
+    display:inline-block;
+    margin-top:.35rem;
+    font-size:.65rem;
+    color:var(--primary);
+    text-decoration:none;
+    border:1px solid color-mix(in srgb,var(--primary) 35%,white);
+    border-radius:.35rem;
+    padding:.1rem .45rem;
+    transition:background .15s;
+  }
+  .source-download:hover{background:var(--primary-light)}
+
+  /* Typing indicator */
+  .typing{align-self:flex-start;display:flex;gap:.25rem;padding:.5rem .75rem}
+  .typing span{
+    width:7px;height:7px;border-radius:50%;
+    background:var(--primary);
+    animation:bounce .9s infinite;
+  }
+  .typing span:nth-child(2){animation-delay:.15s}
+  .typing span:nth-child(3){animation-delay:.3s}
+  @keyframes bounce{0%,80%,100%{transform:translateY(0)}40%{transform:translateY(-7px)}}
+
+  /* Welcome */
+  .welcome{align-self:flex-start;max-width:82%}
+  .welcome .bubble{
+    background:var(--primary-light);
+    border:1px solid var(--primary);
+    color:var(--text);
+  }
+
+  /* Error */
+  .msg.error .bubble{
+    background:#fef2f2;
+    border-color:#fecaca;
+    color:#991b1b;
+  }
+
+  /* Input area */
+  .input-area{
+    padding:.75rem 1rem;
+    /* safe-area-inset-bottom covers iOS home indicator & Android gesture bar */
+    padding-bottom:max(.75rem, calc(.5rem + env(safe-area-inset-bottom)));
+    background:var(--surface);
+    border-top:1px solid var(--border);
+    flex-shrink:0;
+  }
+  .input-row{
+    display:flex;
+    gap:.5rem;
+    align-items:flex-end;
+  }
+  textarea{
+    flex:1;
+    resize:none;
+    border:1px solid var(--border);
+    border-radius:.75rem;
+    padding:.5rem .75rem;
+    font-family:var(--font);
+    font-size:.875rem;
+    line-height:1.5;
+    outline:none;
+    max-height:120px;
+    transition:border-color .15s;
+    background:var(--bg);
+    color:var(--text);
+  }
+  textarea:focus{border-color:var(--primary)}
+  textarea::placeholder{color:var(--text-muted)}
+
+  .send-btn{
+    background:var(--primary);
+    color:#fff;
+    border:none;
+    border-radius:.75rem;
+    width:40px;
+    height:40px;
+    cursor:pointer;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    flex-shrink:0;
+    transition:background .15s,transform .1s;
+  }
+  .send-btn:hover:not(:disabled){background:var(--primary-dark);transform:scale(1.05)}
+  .send-btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
+
+  /* Powered by */
+  .powered-by{
+    text-align:center;
+    font-size:.65rem;
+    color:var(--text-muted);
+    padding:.35rem;
+    padding-bottom:max(.35rem, env(safe-area-inset-bottom));
+  }
+  .powered-by a{color:var(--primary);text-decoration:none}
+
+  /* No docs warning */
+  .no-docs{
+    margin:1rem;
+    padding:.875rem;
+    background:#fffbeb;
+    border:1px solid #fde68a;
+    border-radius:.75rem;
+    font-size:.8rem;
+    color:#92400e;
+    text-align:center;
+  }
+
+  /* ─── Wizard overlay ──────────────────────────────────────────────────────── */
+  #wizard{
+    position:absolute;
+    inset:0;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    padding:1.5rem 1.25rem;
+    gap:.75rem;
+    background:var(--bg);
+    z-index:10;
+    overflow-y:auto;
+  }
+  #wizard.hidden{display:none}
+
+  .wiz-emoji{font-size:2rem;line-height:1;margin-bottom:.125rem}
+  .wiz-heading{
+    font-size:.75rem;
+    font-weight:600;
+    color:var(--text-muted);
+    text-transform:uppercase;
+    letter-spacing:.06em;
+    text-align:center;
+  }
+
+  /* Document cards (Stage 1) */
+  .doc-cards{
+    display:flex;
+    flex-direction:column;
+    gap:.5rem;
+    width:100%;
+    max-width:360px;
+  }
+  .doc-card{
+    display:flex;
+    align-items:center;
+    gap:.75rem;
+    padding:.75rem 1rem;
+    background:var(--surface);
+    border:1.5px solid var(--border);
+    border-radius:.75rem;
+    cursor:pointer;
+    text-align:left;
+    font-family:var(--font);
+    transition:border-color .15s,background .15s;
+    width:100%;
+  }
+  .doc-card:hover{border-color:var(--primary);background:var(--primary-light)}
+  .doc-card-icon{font-size:1.2rem;flex-shrink:0}
+  .doc-card-info{min-width:0;flex:1}
+  .doc-card-name{
+    font-size:.875rem;font-weight:500;color:var(--text);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .doc-card-meta{font-size:.7rem;color:var(--text-muted);margin-top:.1rem}
+  .doc-card-arrow{color:var(--primary);font-size:1rem;flex-shrink:0;opacity:.6}
+
+  /* Question chips (Stage 2) */
+  .chips{
+    display:flex;
+    flex-direction:column;
+    gap:.4rem;
+    width:100%;
+    max-width:360px;
+  }
+  .chip{
+    padding:.6rem .875rem;
+    background:var(--primary-light);
+    border:1.5px solid color-mix(in srgb,var(--primary) 25%,white);
+    border-radius:.75rem;
+    cursor:pointer;
+    text-align:left;
+    font-family:var(--font);
+    font-size:.8125rem;
+    color:var(--text);
+    line-height:1.4;
+    transition:background .15s,border-color .15s;
+    width:100%;
+  }
+  .chip:hover{background:color-mix(in srgb,var(--primary) 22%,white);border-color:var(--primary)}
+
+  .wiz-back{
+    background:none;border:none;
+    font-family:var(--font);font-size:.75rem;
+    color:var(--primary);cursor:pointer;
+    text-decoration:underline;padding:0;margin-top:.125rem;
+  }
+  .wiz-back:hover{opacity:.7}
+  .wiz-hint{font-size:.7rem;color:var(--text-muted);text-align:center;margin-top:.125rem}
+</style>
+</head>
+<body>
+
+<header class="header">
+  <span class="header-icon" id="headerIcon"></span>
+  <div>
+    <div class="header-title">{{config.name}}</div>
+    <div class="header-subtitle">AI Knowledge Assistant</div>
+  </div>
+</header>
+
+<div class="chat-body">
+  <div class="messages" id="messages"></div>
+  <div id="wizard" class="hidden"></div>
+</div>
+
+<div class="input-area">
+  <div class="input-row">
+    <textarea
+      id="input"
+      placeholder="Ask a question…"
+      rows="1"
+      maxlength="1000"
+      aria-label="Chat message"
+    ></textarea>
+    <button class="send-btn" id="sendBtn" title="Send" aria-label="Send message" disabled>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+        <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
+      </svg>
+    </button>
+  </div>
+</div>
+
+<div id="poweredBy" class="powered-by" style="display:none"></div>
+
+<script>
+// ─── Config ───────────────────────────────────────────────────────────────────
+const EVENTHIVE_CONFIG = {};
+const CONFIG = EVENTHIVE_CONFIG;
+// srcdoc iframes have ORIGIN === "null" — use parent frame origin
+const ORIGIN = (window.parent && window.parent !== window) ? (window.parent.location.origin || '') : '';
+
+const TOOL_INSTANCE_ID = CONFIG.__toolInstanceId || '';
+const WELCOME = CONFIG.welcomeMessage || 'Hi there! Ask me anything about our documents.';
+const PRIMARY_COLOR = CONFIG.primaryColor || '#6366f1';
+const POWERED_BY = CONFIG.poweredByLabel || '';
+
+// ─── Session ID (persist per browser for rate limiting) ───────────────────────
+function getSessionId() {
+  const key = 'kc_session_' + TOOL_INSTANCE_ID;
+  let id = sessionStorage.getItem(key);
+  if (!id) {
+    id = 'sess_' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+    sessionStorage.setItem(key, id);
+  }
+  return id;
+}
+const SESSION_ID = getSessionId();
+
+// ─── State ────────────────────────────────────────────────────────────────────
+const history = [];
+let isStreaming = false;
+let wizardDocs = [];         // ready documents for this instance
+let wizardVisible = false;
+let wizardStage = 'picker';  // 'picker' | 'chips'
+let wizardSelectedDoc = null;
+
+// ─── DOM refs ─────────────────────────────────────────────────────────────────
+const messagesEl = document.getElementById('messages');
+const inputEl    = document.getElementById('input');
+const sendBtn    = document.getElementById('sendBtn');
+const poweredByEl = document.getElementById('poweredBy');
+const wizardEl   = document.getElementById('wizard');
+
+// ─── Init ─────────────────────────────────────────────────────────────────────
+if (POWERED_BY) {
+  poweredByEl.style.display = 'block';
+  poweredByEl.textContent = POWERED_BY;
+}
+
+document.documentElement.style.setProperty('--primary', PRIMARY_COLOR);
+
+// ─── Assistant icon ───────────────────────────────────────────────────────────
+(function() {
+  const icon = CONFIG.assistantIcon || '💬';
+  const el = document.getElementById('headerIcon');
+  if (!el) return;
+  if (icon.startsWith('data:image/') || icon.startsWith('http://') || icon.startsWith('https://')) {
+    const img = document.createElement('img');
+    img.src = icon;
+    img.alt = '';
+    el.appendChild(img);
+  } else {
+    el.textContent = icon;
+  }
+})();
+
+addMessage('assistant', WELCOME, 'welcome');
+
+// Load wizard data in hosted mode (has toolInstanceId)
+if (CONFIG.__hosted && TOOL_INSTANCE_ID) {
+  loadWizard();
+}
+
+inputEl.addEventListener('input', () => {
+  sendBtn.disabled = !inputEl.value.trim() || isStreaming;
+  // Auto-resize textarea
+  inputEl.style.height = 'auto';
+  inputEl.style.height = Math.min(inputEl.scrollHeight, 120) + 'px';
+  // Typing dismisses wizard
+  if (wizardVisible && inputEl.value.trim()) hideWizard();
+});
+
+inputEl.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    if (!sendBtn.disabled) sendMessage();
+  }
+});
+
+sendBtn.addEventListener('click', sendMessage);
+
+// ─── Wizard ───────────────────────────────────────────────────────────────────
+async function loadWizard() {
+  // Fast path: use server-injected docs baked into the config at serve time.
+  // These are already filtered to status=ready and contain only display-safe
+  // fields — no auth required, works for all visitors including embeds.
+  if (Array.isArray(CONFIG.__wizardDocs) && CONFIG.__wizardDocs.length > 0) {
+    wizardDocs = CONFIG.__wizardDocs;
+    wizardVisible = true;
+    if (wizardDocs.length === 1) {
+      wizardSelectedDoc = wizardDocs[0];
+      wizardStage = 'chips';
+    } else {
+      wizardStage = 'picker';
+    }
+    renderWizard();
+    return;
+  }
+
+  // Fallback: fetch from API (requires the visitor to be logged into EventHive).
+  // Used when __wizardDocs is not injected (e.g. local dev or older deploys).
+  try {
+    const res = await fetch(
+      ORIGIN + '/api/tools/knowledge-chat/documents?toolInstanceId=' + encodeURIComponent(TOOL_INSTANCE_ID),
+      { credentials: 'include' }
+    );
+    if (!res.ok) return;
+    const data = await res.json();
+    const docs = (Array.isArray(data) ? data : (data?.documents ?? []))
+      .filter(d => d.status === 'ready');
+    if (docs.length === 0) return;
+
+    wizardDocs = docs;
+    wizardVisible = true;
+
+    if (docs.length === 1) {
+      // Single doc — skip picker, go straight to chips
+      wizardSelectedDoc = docs[0];
+      wizardStage = 'chips';
+    } else {
+      wizardStage = 'picker';
+    }
+    renderWizard();
+  } catch { /* non-fatal — wizard is a progressive enhancement */ }
+}
+
+function renderWizard() {
+  if (!wizardVisible) { wizardEl.classList.add('hidden'); return; }
+  wizardEl.classList.remove('hidden');
+  wizardEl.innerHTML = '';
+
+  if (wizardStage === 'picker') {
+    // ── Stage 1: document picker ─────────────────────────────────────────────
+    appendEmojiHeading('📚', 'What would you like to explore?');
+
+    const cards = document.createElement('div');
+    cards.className = 'doc-cards';
+
+    for (const doc of wizardDocs) {
+      const card = document.createElement('button');
+      card.className = 'doc-card';
+      card.type = 'button';
+      const rawName = doc.original_filename || doc.originalFilename || '';
+      const cardLabel = doc.display_name || doc.displayName || rawName;
+      card.innerHTML =
+        '<span class="doc-card-icon">' + fileIcon(doc.file_type || doc.fileType) + '</span>' +
+        '<div class="doc-card-info">' +
+          '<div class="doc-card-name" title="' + escHtml(rawName) + '">' +
+            escHtml(cardLabel) +
+          '</div>' +
+          (doc.chunk_count || doc.chunkCount
+            ? '<div class="doc-card-meta">' + (doc.chunk_count || doc.chunkCount) + ' chunks</div>'
+            : '') +
+        '</div>' +
+        '<span class="doc-card-arrow">›</span>';
+      card.addEventListener('click', () => {
+        wizardSelectedDoc = doc;
+        wizardStage = 'chips';
+        renderWizard();
+      });
+      cards.appendChild(card);
+    }
+    wizardEl.appendChild(cards);
+    appendHint('Or ask anything in the box below ↓');
+
+  } else {
+    // ── Stage 2: question chips ──────────────────────────────────────────────
+    const doc = wizardSelectedDoc;
+    const qs = (doc?.suggested_questions?.length > 0)
+      ? doc.suggested_questions
+      : (doc?.suggestedQuestions?.length > 0)
+      ? doc.suggestedQuestions
+      : ['Summarise this document for me', 'What are the key topics covered?', 'What is the most important thing to know?'];
+
+    const rawDocName = doc ? (doc.original_filename || doc.originalFilename || '') : '';
+    const docName = doc ? (doc.display_name || doc.displayName || rawDocName) : null;
+    appendEmojiHeading('💡', docName ? truncate(docName, 40) : 'Things you might want to know');
+
+    const chipsEl = document.createElement('div');
+    chipsEl.className = 'chips';
+
+    for (const q of qs.slice(0, 5)) {
+      const chip = document.createElement('button');
+      chip.className = 'chip';
+      chip.type = 'button';
+      chip.textContent = q;
+      chip.addEventListener('click', () => {
+        hideWizard();
+        inputEl.value = q;
+        sendMessage();
+      });
+      chipsEl.appendChild(chip);
+    }
+    wizardEl.appendChild(chipsEl);
+
+    // Back button (only when multiple docs)
+    if (wizardDocs.length > 1) {
+      const back = document.createElement('button');
+      back.className = 'wiz-back';
+      back.textContent = '← Back to documents';
+      back.addEventListener('click', () => {
+        wizardStage = 'picker';
+        wizardSelectedDoc = null;
+        renderWizard();
+      });
+      wizardEl.appendChild(back);
+    }
+    appendHint('Or ask your own question below ↓');
+  }
+}
+
+function appendEmojiHeading(emoji, text) {
+  const e = document.createElement('div'); e.className = 'wiz-emoji'; e.textContent = emoji;
+  const h = document.createElement('div'); h.className = 'wiz-heading'; h.textContent = text;
+  wizardEl.appendChild(e);
+  wizardEl.appendChild(h);
+}
+function appendHint(text) {
+  const d = document.createElement('div'); d.className = 'wiz-hint'; d.textContent = text;
+  wizardEl.appendChild(d);
+}
+function hideWizard() {
+  wizardVisible = false;
+  wizardEl.classList.add('hidden');
+}
+function fileIcon(type) {
+  return ({ pdf:'📕', docx:'📘', xlsx:'📗', csv:'📊', json:'📄' })[type] || '📄';
+}
+function truncate(s, n) { return s.length > n ? s.slice(0, n - 1) + '…' : s; }
+
+// ─── Add message to UI ────────────────────────────────────────────────────────
+function addMessage(role, text, extraClass) {
+  const div = document.createElement('div');
+  div.className = 'msg ' + role + (extraClass ? ' ' + extraClass : '');
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble';
+  bubble.textContent = text;
+  div.appendChild(bubble);
+  messagesEl.appendChild(div);
+  scrollToBottom();
+  return bubble;
+}
+
+function scrollToBottom() {
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
+// ─── Send message ─────────────────────────────────────────────────────────────
+async function sendMessage() {
+  const text = inputEl.value.trim();
+  if (!text || isStreaming) return;
+
+  hideWizard();
+
+  inputEl.value = '';
+  inputEl.style.height = 'auto';
+  sendBtn.disabled = true;
+  isStreaming = true;
+
+  addMessage('user', text);
+  history.push({ role: 'user', content: text });
+
+  const typingEl = document.createElement('div');
+  typingEl.className = 'typing';
+  typingEl.innerHTML = '<span></span><span></span><span></span>';
+  messagesEl.appendChild(typingEl);
+  scrollToBottom();
+
+  try {
+    const response = await fetch(ORIGIN + '/api/tools/knowledge-chat/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({
+        toolInstanceId: TOOL_INSTANCE_ID,
+        sessionId: SESSION_ID,
+        message: text,
+        history: history.slice(-12)
+      })
+    });
+
+    typingEl.remove();
+
+    if (!response.ok && !response.body) {
+      throw new Error('Request failed: ' + response.status);
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    const assistantBubble = addMessage('assistant', '');
+    const assistantDiv = assistantBubble.parentElement;
+    let fullText = '';
+    let sources = [];
+    let buffer = '';
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop();
+
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue;
+        const raw = line.slice(6).trim();
+        if (!raw) continue;
+        let evt;
+        try { evt = JSON.parse(raw); } catch { continue; }
+
+        if (evt.type === 'chunk') {
+          fullText += evt.content;
+          assistantBubble.textContent = fullText;
+          scrollToBottom();
+        } else if (evt.type === 'sources') {
+          sources = evt.sources || [];
+        } else if (evt.type === 'done') {
+          history.push({ role: 'assistant', content: fullText });
+          if (sources.length > 0) renderSources(assistantDiv, sources);
+        } else if (evt.type === 'error') {
+          assistantBubble.textContent = '⚠️ ' + (evt.message || 'Something went wrong.');
+          assistantDiv.classList.add('error');
+        }
+      }
+    }
+
+    if (!fullText) {
+      assistantBubble.textContent = '⚠️ No response received.';
+      assistantDiv.classList.add('error');
+    }
+
+  } catch (err) {
+    typingEl.remove();
+    addMessage('error', '⚠️ ' + (err.message || 'Network error. Please try again.'));
+  } finally {
+    isStreaming = false;
+    sendBtn.disabled = !inputEl.value.trim();
+  }
+}
+
+// ─── Source location label ────────────────────────────────────────────────────
+// Returns a human-readable location string for the given chunk metadata, or null.
+function sourceLocation(meta) {
+  if (meta.page)                    return '📄 Page ' + meta.page;
+  if (meta.sheet && meta.section)   return '📗 ' + escHtml(String(meta.sheet)) + ' · ' + escHtml(String(meta.section));
+  if (meta.sheet)                   return '📗 ' + escHtml(String(meta.sheet));
+  if (meta.section)                 return escHtml(String(meta.section));
+  return null;
+}
+
+// ─── Render sources ───────────────────────────────────────────────────────────
+function renderSources(msgDiv, sources) {
+  const details = document.createElement('details');
+  details.className = 'sources';
+  const summary = document.createElement('summary');
+  summary.textContent = sources.length + ' source' + (sources.length > 1 ? 's' : '') + ' used';
+  details.appendChild(summary);
+
+  sources.slice(0, 4).forEach((src, i) => {
+    const item = document.createElement('div');
+    item.className = 'source-item';
+    const meta = src.metadata || {};
+    const filename = meta.filename || meta.originalFilename || ('Source ' + (i + 1));
+    const score = src.score ? Math.round(src.score * 100) + '% match' : '';
+    const loc = sourceLocation(meta);
+    const fullText = src.content || '';
+    const SHORT = 160;
+    const shortText = fullText.length > SHORT ? fullText.slice(0, SHORT) + '…' : fullText;
+    const hasMore = fullText.length > SHORT;
+
+    // ── Filename + score row
+    const header = document.createElement('div');
+    header.className = 'source-header';
+    const fnEl = document.createElement('span');
+    fnEl.className = 'source-filename';
+    fnEl.textContent = filename;
+    header.appendChild(fnEl);
+    if (score) {
+      const scEl = document.createElement('span');
+      scEl.className = 'source-score';
+      scEl.textContent = score;
+      header.appendChild(scEl);
+    }
+    item.appendChild(header);
+
+    // ── Location badge (page / sheet+rows / section)
+    if (loc) {
+      const locEl = document.createElement('div');
+      locEl.className = 'source-location';
+      locEl.innerHTML = loc; // escHtml already applied inside sourceLocation()
+      item.appendChild(locEl);
+    }
+
+    // ── Snippet (with expand toggle)
+    const snippetEl = document.createElement('div');
+    snippetEl.className = 'source-snippet';
+    snippetEl.textContent = shortText;
+    item.appendChild(snippetEl);
+
+    if (hasMore) {
+      const expandBtn = document.createElement('button');
+      expandBtn.className = 'source-expand-btn';
+      expandBtn.type = 'button';
+      expandBtn.textContent = 'Show more';
+      let expanded = false;
+      expandBtn.addEventListener('click', () => {
+        expanded = !expanded;
+        snippetEl.textContent = expanded ? fullText : shortText;
+        expandBtn.textContent = expanded ? 'Show less' : 'Show more';
+        scrollToBottom();
+      });
+      item.appendChild(expandBtn);
+    }
+
+    // ── Download link (hosted mode only, requires documentId from server)
+    if (CONFIG.__hosted && TOOL_INSTANCE_ID && src.documentId) {
+      const dlLink = document.createElement('a');
+      dlLink.className = 'source-download';
+      dlLink.href = ORIGIN
+        + '/api/tools/knowledge-chat/documents/'
+        + encodeURIComponent(src.documentId)
+        + '/download?toolInstanceId='
+        + encodeURIComponent(TOOL_INSTANCE_ID);
+      dlLink.target = '_blank';
+      dlLink.rel = 'noopener noreferrer';
+      dlLink.textContent = '↓ Download source';
+      item.appendChild(dlLink);
+    }
+
+    details.appendChild(item);
+  });
+
+  msgDiv.appendChild(details);
+  scrollToBottom();
+}
+
+function escHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+</script>
+</body>
+</html>

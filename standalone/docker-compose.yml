@@ -1,0 +1,61 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: knowledge_chat
+      POSTGRES_USER: kchat
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-changeme}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./scripts/init-db.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kchat -d knowledge_chat"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: .
+    command: node server/index.js
+    ports:
+      - "${PORT:-3000}:3000"
+    environment:
+      DATABASE_URL: postgres://kchat:${DB_PASSWORD:-changeme}@postgres:5432/knowledge_chat
+      GROQ_API_KEY: ${GROQ_API_KEY}
+      DEEPINFRA_API_KEY: ${DEEPINFRA_API_KEY}
+      UPLOAD_DIR: /data/uploads
+      PORT: 3000
+      GROQ_GENERATION_MODEL: ${GROQ_GENERATION_MODEL:-llama-3.3-70b-versatile}
+      GROQ_REWRITE_MODEL: ${GROQ_REWRITE_MODEL:-llama-3.3-70b-versatile}
+      TOKEN_LIMIT_PER_MINUTE: ${TOKEN_LIMIT_PER_MINUTE:-10000}
+    volumes:
+      - uploads:/data/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  worker:
+    build: .
+    command: node server/worker.js
+    environment:
+      DATABASE_URL: postgres://kchat:${DB_PASSWORD:-changeme}@postgres:5432/knowledge_chat
+      GROQ_API_KEY: ${GROQ_API_KEY}
+      DEEPINFRA_API_KEY: ${DEEPINFRA_API_KEY}
+      UPLOAD_DIR: /data/uploads
+      GROQ_GENERATION_MODEL: ${GROQ_GENERATION_MODEL:-llama-3.3-70b-versatile}
+      GROQ_REWRITE_MODEL: ${GROQ_REWRITE_MODEL:-llama-3.3-70b-versatile}
+    volumes:
+      - uploads:/data/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  uploads:
